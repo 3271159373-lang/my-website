@@ -43,12 +43,30 @@
         font-size: clamp(1.125rem, 3vw, 1.5rem);
         line-height: 1.6;
       }
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 2rem;
+        padding: 0.8rem 1.2rem;
+        border-radius: 0.7rem;
+        background: #242f50;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      a:hover {
+        background: #364772;
+      }
     </style>
   </head>
   <body>
     <main>
       <h1>我的网站</h1>
-      <p>欢迎访问。</p>
+      <p>试试用简单的形状拼一个自己的 3D 模型。</p>
+      <a href="./studio.html">打开 3D 模型工作台 <span aria-hidden="true">↗</span></a>
     </main>
   </body>
 </html>

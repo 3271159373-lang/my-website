@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f6f8">
+    <title>3D 模型工作台</title>
+    <link rel="stylesheet" href="./studio.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.min.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="./studio.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="home-link" href="./index.html"><span aria-hidden="true">←</span> 我的网站</a>
+      <button class="download" id="download" type="button" disabled>下载模型 <span>GLB</span></button>
+    </header>
+
+    <main>
+      <div class="intro">
+        <div>
+          <h1>3D 模型工作台</h1>
+          <p>从小机器人开始，用几何形状拼出自己的模型。</p>
+        </div>
+        <div class="scene-actions">
+          <button id="load-example" type="button" disabled>加载示例</button>
+          <button id="new-scene" type="button" disabled>新建空白</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <aside class="panel parts-panel" aria-label="模型部件">
+          <h2>添加形状</h2>
+          <div class="shapes">
+            <button type="button" data-shape="box" disabled><span class="shape box" aria-hidden="true"></span>方块</button>
+            <button type="button" data-shape="sphere" disabled><span class="shape sphere" aria-hidden="true"></span>球体</button>
+            <button type="button" data-shape="cylinder" disabled><span class="shape cylinder" aria-hidden="true"></span>圆柱</button>
+            <button type="button" data-shape="cone" disabled><span class="shape cone" aria-hidden="true"></span>圆锥</button>
+          </div>
+          <div class="parts-heading">
+            <h2>场景部件</h2>
+            <span id="part-count" aria-label="部件数量"></span>
+          </div>
+          <p id="empty-parts" class="hint" hidden>添加一个形状，开始搭建。</p>
+          <ul id="part-list" class="part-list"></ul>
+        </aside>
+
+        <section class="viewport" aria-label="3D 预览">
+          <div id="stage" class="stage">
+            <p id="viewport-message" class="viewport-message">正在加载 3D 预览…</p>
+            <noscript><p class="viewport-message">请开启 JavaScript 来使用工作台。</p></noscript>
+          </div>
+          <div class="viewport-tools">
+            <button id="fit-view" type="button" disabled>重置视角</button>
+          </div>
+          <p id="controls-hint" class="controls-hint">拖动旋转 · 滚轮或双指缩放 · 点击选中</p>
+        </section>
+
+        <aside class="panel inspector" aria-labelledby="inspector-title">
+          <h2 id="inspector-title">部件属性</h2>
+          <p class="hint" id="inspector-empty">点选模型或部件列表，调整它的形状和颜色。</p>
+          <form id="part-form" hidden>
+            <p id="selected-name" class="selected-name"></p>
+            <fieldset>
+              <legend>位置</legend>
+              <div class="axis-fields">
+                <label>X<input type="number" data-vector="position" data-axis="0" step="0.1" min="-30" max="30"></label>
+                <label>Y<input type="number" data-vector="position" data-axis="1" step="0.1" min="0" max="30"></label>
+                <label>Z<input type="number" data-vector="position" data-axis="2" step="0.1" min="-30" max="30"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>大小</legend>
+              <div class="axis-fields">
+                <label>宽<input type="number" data-vector="size" data-axis="0" step="0.1" min="0.05" max="20"></label>
+                <label>高<input type="number" data-vector="size" data-axis="1" step="0.1" min="0.05" max="20"></label>
+                <label>深<input type="number" data-vector="size" data-axis="2" step="0.1" min="0.05" max="20"></label>
+              </div>
+            </fieldset>
+            <label class="property-row">旋转（Y 轴°）<input id="rotation" type="number" step="5" min="-360" max="360"></label>
+            <label class="property-row">颜色 <input id="part-color" type="color"></label>
+            <button class="remove" id="remove-part" type="button">删除部件</button>
+          </form>
+        </aside>
+      </div>
+
+      <footer><p id="status" role="status"></p></footer>
+    </main>
+  </body>
+</html>
