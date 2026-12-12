@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLibrarySurfaces } from './library-textures.js';
+import { addReaders } from './library-readers.js?v=4';
 
 const groundLevel = 0.33;
 const storeyHeight = 2.75;
@@ -546,5 +547,6 @@ export function createLibraryModel() {
     }
   }
   model.add(exterior.finish());
+  addReaders(model, levels);
   return model;
 }

@@ -5,7 +5,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { building, createLibraryModel, entranceCanopy } from './library-model.js?v=3';
+import { building, createLibraryModel, entranceCanopy } from './library-model.js?v=4';
+import { addReaderShadows } from './library-readers.js?v=4';
 import { createStormSky } from './library-textures.js';
 
 function wetCourtyard() {
@@ -196,6 +197,7 @@ function showLibrary() {
   const stage = document.querySelector('#stage');
   const sceneMessage = document.querySelector('#scene-message');
   const rainButton = document.querySelector('#toggle-rain');
+  const readersButton = document.querySelector('#toggle-readers');
   const resetButton = document.querySelector('#reset-view');
   const floorButtons = document.querySelectorAll('[data-floor]');
   const description = document.querySelector('#scene-description');
@@ -214,6 +216,10 @@ function showLibrary() {
   scene.environmentIntensity = 1.12;
   scene.fog = new THREE.FogExp2('#263847', 0.024);
   const libraryModel = createLibraryModel();
+  addReaderShadows(libraryModel);
+  const mixer = new THREE.AnimationMixer(libraryModel);
+  mixer.clipAction(libraryModel.animations[0]).play();
+  mixer.update(0);
   libraryModel.getObjectByName('Wet courtyard base').visible = false;
   scene.add(libraryModel);
 
@@ -312,37 +318,54 @@ function showLibrary() {
     else resetView();
   }
 
-  let playing = !motionPreference.matches;
+  let rainPlaying = !motionPreference.matches;
+  let readersPlaying = !motionPreference.matches;
   let frameId = null;
   let previousFrame = null;
+  let lastReflection = 0;
   function animate(now) {
     frameId = null;
-    if (!playing || document.hidden) return;
+    if ((!rainPlaying && !readersPlaying) || document.hidden) return;
     if (previousFrame === null) previousFrame = now;
     if (now - previousFrame >= 26) {
-      const delta = Math.min((now - previousFrame) / 1000, 0.06);
-      rain.update(delta);
-      ripples.update(delta);
+      const delta = Math.min((now - previousFrame) / 1000, 0.25);
+      if (rainPlaying) {
+        rain.update(Math.min(delta, 0.06));
+        ripples.update(delta);
+      }
+      if (readersPlaying) {
+        mixer.update(delta);
+        if (now - lastReflection > 125) {
+          reflectionIsDirty = true;
+          lastReflection = now;
+        }
+      }
       previousFrame = now;
       render();
     }
     frameId = requestAnimationFrame(animate);
   }
 
-  function syncRain() {
-    rainButton.textContent = playing ? '暂停雨景' : '继续下雨';
-    if (playing && !document.hidden && frameId === null) {
+  function syncPlayback() {
+    rainButton.textContent = rainPlaying ? '暂停雨景' : '继续下雨';
+    readersButton.textContent = readersPlaying ? '暂停人物' : '继续走动';
+    const active = (rainPlaying || readersPlaying) && !document.hidden;
+    if (active && frameId === null) {
       previousFrame = null;
       frameId = requestAnimationFrame(animate);
-    } else if ((!playing || document.hidden) && frameId !== null) {
+    } else if (!active && frameId !== null) {
       cancelAnimationFrame(frameId);
       frameId = null;
     }
   }
 
   rainButton.addEventListener('click', () => {
-    playing = !playing;
-    syncRain();
+    rainPlaying = !rainPlaying;
+    syncPlayback();
+  });
+  readersButton.addEventListener('click', () => {
+    readersPlaying = !readersPlaying;
+    syncPlayback();
   });
   resetButton.addEventListener('click', () => {
     userMovedCamera = false;
@@ -360,17 +383,18 @@ function showLibrary() {
     });
   }
   motionPreference.addEventListener('change', (event) => {
-    playing = !event.matches;
-    syncRain();
+    rainPlaying = readersPlaying = !event.matches;
+    syncPlayback();
   });
-  document.addEventListener('visibilitychange', syncRain);
+  document.addEventListener('visibilitychange', syncPlayback);
   resize();
   new ResizeObserver(resize).observe(stage);
   resetButton.disabled = false;
   rainButton.disabled = false;
+  readersButton.disabled = false;
   for (const button of floorButtons) button.disabled = false;
   sceneMessage.hidden = true;
-  syncRain();
+  syncPlayback();
 }
 
 try {
