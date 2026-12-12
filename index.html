@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#eef2ff">
+    <title>我的网站</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, "Microsoft YaHei", sans-serif;
+        color: #1e2540;
+        background: #eef2ff;
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        align-items: center;
+        margin: 0;
+        background: radial-gradient(ellipse at 15% 25%, #fff7e8, transparent 60%),
+          radial-gradient(ellipse at 92% 76%, #d5e2ff, transparent 58%);
+      }
+
+      main {
+        box-sizing: border-box;
+        width: min(100%, 66rem);
+        margin-inline: auto;
+        padding: 3rem clamp(1.5rem, 8vw, 7rem);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(3rem, 11vw, 8rem);
+        letter-spacing: -0.07em;
+        line-height: 1.08;
+      }
+
+      p {
+        margin: 1.25rem 0 0;
+        color: #414c72;
+        font-size: clamp(1.125rem, 3vw, 1.5rem);
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>我的网站</h1>
+      <p>欢迎访问。</p>
+    </main>
+  </body>
+</html>
