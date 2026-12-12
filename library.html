@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b131f">
+    <title>雨中的玻璃图书馆</title>
+    <link rel="stylesheet" href="./library.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.min.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="./library.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <nav aria-label="站点导航">
+        <a href="./index.html"><span aria-hidden="true">←</span> 我的网站</a>
+        <a href="./studio.html">3D 模型工作台</a>
+      </nav>
+      <a class="download" href="./glass-library.glb" download="glass-library.glb">下载模型 <span>GLB</span></a>
+    </header>
+
+    <main>
+      <h1>雨中的玻璃图书馆</h1>
+      <p class="scene-description">雨落在透明的屋顶和外墙上，暖灯照亮里面的书架和阅读桌。</p>
+      <section class="viewport" aria-label="玻璃图书馆 3D 场景">
+        <div class="stage" id="stage">
+          <p class="loading" id="scene-message" role="status">正在加载 3D 场景…</p>
+          <noscript>
+            <style>#scene-message { display: none; }</style>
+            <p class="loading">开启 JavaScript 即可查看场景。</p>
+          </noscript>
+        </div>
+        <div class="controls">
+          <button id="reset-view" type="button" disabled>重置视角</button>
+          <button id="toggle-rain" type="button" disabled>暂停雨景</button>
+        </div>
+        <p class="instructions">拖动旋转 · 滚轮或双指缩放</p>
+      </section>
+    </main>
+  </body>
+</html>

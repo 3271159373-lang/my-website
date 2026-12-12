@@ -44,11 +44,17 @@
         line-height: 1.6;
       }
 
+      .destinations {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 2rem;
+      }
+
       a {
         display: inline-flex;
         align-items: center;
         gap: 0.75rem;
-        margin-top: 2rem;
         padding: 0.8rem 1.2rem;
         border-radius: 0.7rem;
         background: #242f50;
@@ -60,13 +66,26 @@
       a:hover {
         background: #364772;
       }
+
+      a.secondary {
+        background: #fff;
+        color: #242f50;
+        box-shadow: inset 0 0 0 1px #c2cce0;
+      }
+
+      a.secondary:hover {
+        background: #f6f8fe;
+      }
     </style>
   </head>
   <body>
     <main>
       <h1>我的网站</h1>
-      <p>试试用简单的形状拼一个自己的 3D 模型。</p>
-      <a href="./studio.html">打开 3D 模型工作台 <span aria-hidden="true">↗</span></a>
+      <p>看看雨中的玻璃图书馆，或动手做自己的 3D 模型。</p>
+      <nav class="destinations" aria-label="3D 场景与工具">
+        <a href="./library.html">参观玻璃图书馆 <span aria-hidden="true">↗</span></a>
+        <a class="secondary" href="./studio.html">打开 3D 模型工作台</a>
+      </nav>
     </main>
   </body>
 </html>
