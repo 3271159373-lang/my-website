@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { building, createLibraryModel } from './library-model.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { building, createLibraryModel, entranceCanopy } from './library-model.js?v=3';
+import { createStormSky } from './library-textures.js';
 
 function wetCourtyard() {
   const shader = {
@@ -30,22 +35,23 @@ function wetCourtyard() {
         vec2 p = courtyardPosition;
         float patches = sin(p.x * 1.2 + cos(p.y * 0.65)) * cos(p.y * 1.5 + p.x * 0.13);
         float grain = fract(sin(dot(floor(p * 65.0), vec2(14.21, 77.71))) * 43758.5453);
-        vec2 blur = vec2(0.002, 0.004);
+        vec2 blur = vec2(0.0024, 0.0062);
         uv += vec2(sin(p.y * 21.0), cos(p.x * 23.0)) * 0.00065;
         vec3 reflected = texture2D(tDiffuse, uv).rgb * 0.48;
         reflected += texture2D(tDiffuse, uv + blur).rgb * 0.26;
         reflected += texture2D(tDiffuse, uv - blur).rgb * 0.26;
         vec3 slate = color * (0.89 + grain * 0.13);
-        float sheen = mix(0.24, 0.52, smoothstep(-0.45, 0.82, patches));
-        gl_FragColor = vec4(mix(slate, reflected, sheen), 1.0);
+        float sheen = mix(0.19, 0.53, smoothstep(-0.32, 0.87, patches));
+        float groundFade = 1.0 - smoothstep(23.0, 51.0, length(p));
+        gl_FragColor = vec4(mix(slate, reflected, sheen), groundFade);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
       }
     `,
   };
-  const ground = new Reflector(new THREE.PlaneGeometry(55, 55), {
-    color: '#24394b',
+  const ground = new Reflector(new THREE.PlaneGeometry(106, 106), {
+    color: '#2a3c4a',
     textureWidth: 1024,
     textureHeight: 768,
     multisample: 0,
@@ -53,21 +59,26 @@ function wetCourtyard() {
     shader,
   });
   ground.material.fog = true;
+  ground.material.transparent = true;
+  ground.material.depthWrite = false;
+  ground.renderOrder = -2;
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.014;
   return ground;
 }
 
 function createRain() {
-  const count = 1500;
+  const count = 1680;
   const rainCeiling = building.roof + 9;
   const drops = [];
   const vertices = new Float32Array(count * 6);
+  const shades = new Float32Array(count * 6);
   const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(vertices, 3).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('position', positions);
+  geometry.setAttribute('color', new THREE.BufferAttribute(shades, 3));
   const material = new THREE.LineBasicMaterial({
-    color: '#b2d4ef', transparent: true, opacity: 0.42, depthWrite: false,
+    color: '#b4d3e7', vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false,
   });
   const lines = new THREE.LineSegments(geometry, material);
   lines.layers.set(1);
@@ -75,9 +86,13 @@ function createRain() {
   lines.frustumCulled = false;
 
   function landingHeight(x, z) {
-    return Math.abs(x) < building.halfWidth + 0.05 && Math.abs(z) < building.halfDepth + 0.05
-      ? building.roof + 0.055
-      : 0.03;
+    if (Math.abs(x) < building.halfWidth + 0.05 && Math.abs(z) < building.halfDepth + 0.05) {
+      return building.roof + 0.055;
+    }
+    if (Math.abs(x) < entranceCanopy.halfWidth && z >= building.halfDepth && z <= building.halfDepth + entranceCanopy.depth) {
+      return entranceCanopy.height + 0.016;
+    }
+    return 0.03;
   }
 
   for (let index = 0; index < count; index += 1) {
@@ -89,6 +104,8 @@ function createRain() {
       speed: 8.8 + Math.random() * 6.5,
       length: 0.18 + Math.random() * 0.36,
     });
+    const shine = 0.32 + Math.random() * 0.57;
+    shades.set([shine, shine, shine, shine * 0.11, shine * 0.11, shine * 0.11], index * 6);
   }
 
   function update(delta) {
@@ -190,15 +207,20 @@ function showLibrary() {
   ];
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new THREE.Scene();
-  const sky = new THREE.Color('#16283a');
+  const sky = createStormSky();
   scene.background = sky;
-  scene.fog = new THREE.FogExp2(sky, 0.025);
-  scene.add(createLibraryModel());
+  scene.backgroundIntensity = 0.96;
+  scene.environment = sky;
+  scene.environmentIntensity = 1.12;
+  scene.fog = new THREE.FogExp2('#263847', 0.024);
+  const libraryModel = createLibraryModel();
+  libraryModel.getObjectByName('Wet courtyard base').visible = false;
+  scene.add(libraryModel);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.17), 1.58));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -206,16 +228,20 @@ function showLibrary() {
   renderer.domElement.setAttribute('aria-label', '雨中玻璃图书馆的可旋转三维视图');
   stage.append(renderer.domElement);
 
-  const ambient = new THREE.HemisphereLight('#c0ddff', '#53464d', 1.38);
-  const skylight = new THREE.DirectionalLight('#bbd6ff', 1.86);
+  const ambient = new THREE.HemisphereLight('#c4dcf4', '#63534c', 1.42);
+  const skylight = new THREE.DirectionalLight('#bbd6ff', 1.48);
   skylight.position.set(-10, 18, 7);
   skylight.target.position.set(0, 3.1, 0);
   skylight.castShadow = true;
   skylight.shadow.mapSize.set(1536, 1536);
   Object.assign(skylight.shadow.camera, { left: -12, right: 12, top: 11, bottom: -11, far: 38 });
   skylight.shadow.camera.updateProjectionMatrix();
+  skylight.shadow.bias = -0.00022;
   skylight.shadow.normalBias = 0.027;
-  scene.add(ambient, skylight, skylight.target);
+  skylight.shadow.radius = 2.4;
+  const rimLight = new THREE.DirectionalLight('#7faed6', 0.85);
+  rimLight.position.set(5, 10, -10);
+  scene.add(ambient, skylight, skylight.target, rimLight);
 
   const ground = wetCourtyard();
   const renderReflection = ground.onBeforeRender;
@@ -238,7 +264,21 @@ function showLibrary() {
   controls.minDistance = 6;
   controls.maxDistance = 53;
   controls.enablePan = false;
-  const render = () => renderer.render(scene, camera);
+  let composer = null;
+  if (renderer.extensions.has('EXT_color_buffer_float')) {
+    composer = new EffectComposer(renderer);
+    const gl = renderer.getContext();
+    const supportedSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
+    const samples = supportedSamples.find((count) => count <= 4) ?? 0;
+    composer.renderTarget1.samples = composer.renderTarget2.samples = samples;
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.49, 0.95));
+    composer.addPass(new OutputPass());
+  }
+  function render() {
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+  }
   controls.addEventListener('change', () => {
     reflectionIsDirty = true;
     render();
@@ -250,10 +290,10 @@ function showLibrary() {
   function resetView() {
     const halfHorizontal = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
     const overview = activeFloor === -1;
-    const distance = Math.max(overview ? 27 : 16.5, (overview ? 7.60 : 6.42) / Math.max(0.14, halfHorizontal));
-    const targetY = overview ? 3.67 : building.levels[activeFloor] + 1.23;
+    const distance = Math.max(overview ? 26.8 : 15.75, (overview ? 7.71 : 6.54) / Math.max(0.14, halfHorizontal));
+    const targetY = overview ? 3.79 : building.levels[activeFloor] + 1.23;
     controls.target.set(0, targetY, 0);
-    if (overview) camera.position.set(0.54, 0.31, 0.79);
+    if (overview) camera.position.set(0.49, 0.28, 0.83);
     else camera.position.set(0.37, 0.13, 0.92);
     camera.position.normalize().multiplyScalar(distance).add(controls.target);
     reflectionIsDirty = true;
@@ -266,6 +306,7 @@ function showLibrary() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    if (composer) composer.setSize(width, height);
     reflectionIsDirty = true;
     if (userMovedCamera) render();
     else resetView();
