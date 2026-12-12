@@ -59,7 +59,8 @@ function wetCourtyard() {
 }
 
 function createRain() {
-  const count = 1250;
+  const count = 1500;
+  const rainCeiling = building.roof + 9;
   const drops = [];
   const vertices = new Float32Array(count * 6);
   const geometry = new THREE.BufferGeometry();
@@ -84,7 +85,7 @@ function createRain() {
     const z = (Math.random() - 0.5) * 29;
     const bottom = landingHeight(x, z);
     drops.push({
-      x, z, y: bottom + Math.random() * (15 - bottom),
+      x, z, y: bottom + Math.random() * (rainCeiling - bottom),
       speed: 8.8 + Math.random() * 6.5,
       length: 0.18 + Math.random() * 0.36,
     });
@@ -98,7 +99,7 @@ function createRain() {
       if (drop.y < landingHeight(drop.x, drop.z) || drop.x > 19) {
         drop.x = (Math.random() - 0.5) * 35;
         drop.z = (Math.random() - 0.5) * 29;
-        drop.y = 14 + Math.random() * 2;
+        drop.y = rainCeiling - 1 + Math.random() * 2;
       }
       const offset = index * 6;
       vertices[offset] = drop.x;
@@ -115,11 +116,78 @@ function createRain() {
   return { lines, update };
 }
 
+function createRipples() {
+  const count = 33;
+  const sides = 14;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(new Float32Array(count * sides * 6), 3).setUsage(THREE.DynamicDrawUsage);
+  const colors = new THREE.BufferAttribute(new Float32Array(count * sides * 6), 3).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', positions);
+  geometry.setAttribute('color', colors);
+  const material = new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.49, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const lines = new THREE.LineSegments(geometry, material);
+  lines.layers.set(1);
+  lines.frustumCulled = false;
+  const tint = new THREE.Color('#7fb6d2');
+  const unitCircle = Array.from({ length: sides + 1 }, (_, edge) => {
+    const angle = edge * 2 * Math.PI / sides;
+    return [Math.cos(angle), Math.sin(angle)];
+  });
+
+  function reset(ripple, initialAge) {
+    const side = Math.random() > 0.5 ? 1 : -1;
+    if (Math.random() < 0.72) {
+      ripple.x = (Math.random() - 0.5) * 21;
+      ripple.z = side * (building.halfDepth + 0.8 + Math.random() * 5.2);
+    } else {
+      ripple.x = side * (building.halfWidth + 0.7 + Math.random() * 4.7);
+      ripple.z = (Math.random() - 0.5) * 12;
+    }
+    ripple.age = initialAge;
+    ripple.speed = 0.5 + Math.random() * 0.65;
+    ripple.size = 0.13 + Math.random() * 0.35;
+    return ripple;
+  }
+  const rings = Array.from({ length: count }, () => reset({}, Math.random()));
+
+  function update(delta) {
+    for (const [index, ring] of rings.entries()) {
+      ring.age += ring.speed * delta;
+      if (ring.age > 1) reset(ring, 0);
+      const radius = ring.size * ring.age;
+      const brightness = Math.sin(Math.PI * ring.age) * (1 - ring.age) * 0.51;
+      for (let side = 0; side < sides; side += 1) {
+        const vertex = (index * sides + side) * 2;
+        for (let endpoint = 0; endpoint < 2; endpoint += 1) {
+          const [x, z] = unitCircle[side + endpoint];
+          positions.setXYZ(vertex + endpoint, ring.x + radius * x, 0.021, ring.z + radius * z);
+          colors.setXYZ(vertex + endpoint, tint.r * brightness, tint.g * brightness, tint.b * brightness);
+        }
+      }
+    }
+    positions.needsUpdate = true;
+    colors.needsUpdate = true;
+  }
+
+  update(0);
+  return { lines, update };
+}
+
 function showLibrary() {
   const stage = document.querySelector('#stage');
   const sceneMessage = document.querySelector('#scene-message');
   const rainButton = document.querySelector('#toggle-rain');
   const resetButton = document.querySelector('#reset-view');
+  const floorButtons = document.querySelectorAll('[data-floor]');
+  const description = document.querySelector('#scene-description');
+  const overviewDescription = description.textContent;
+  const floorDescriptions = [
+    '一楼大厅设有接待台、书架和入口阅读区。',
+    '二楼是藏书区，靠窗设有自习桌。',
+    '三楼的玻璃屋顶下设有阅读桌、休闲座椅和绿植。',
+  ];
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new THREE.Scene();
   const sky = new THREE.Color('#16283a');
@@ -138,15 +206,16 @@ function showLibrary() {
   renderer.domElement.setAttribute('aria-label', '雨中玻璃图书馆的可旋转三维视图');
   stage.append(renderer.domElement);
 
-  const ambient = new THREE.HemisphereLight('#c0ddff', '#53464d', 1.5);
-  const skylight = new THREE.DirectionalLight('#bbd6ff', 2.05);
-  skylight.position.set(-7, 11, 4);
+  const ambient = new THREE.HemisphereLight('#c0ddff', '#53464d', 1.38);
+  const skylight = new THREE.DirectionalLight('#bbd6ff', 1.86);
+  skylight.position.set(-10, 18, 7);
+  skylight.target.position.set(0, 3.1, 0);
   skylight.castShadow = true;
-  skylight.shadow.mapSize.set(1024, 1024);
-  Object.assign(skylight.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, far: 34 });
+  skylight.shadow.mapSize.set(1536, 1536);
+  Object.assign(skylight.shadow.camera, { left: -12, right: 12, top: 11, bottom: -11, far: 38 });
   skylight.shadow.camera.updateProjectionMatrix();
   skylight.shadow.normalBias = 0.027;
-  scene.add(ambient, skylight);
+  scene.add(ambient, skylight, skylight.target);
 
   const ground = wetCourtyard();
   const renderReflection = ground.onBeforeRender;
@@ -159,7 +228,8 @@ function showLibrary() {
   scene.add(ground);
 
   const rain = createRain();
-  scene.add(rain.lines);
+  const ripples = createRipples();
+  scene.add(rain.lines, ripples.lines);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.08, 110);
   camera.layers.enable(1);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -175,15 +245,19 @@ function showLibrary() {
   });
 
   let userMovedCamera = false;
+  let activeFloor = -1;
   controls.addEventListener('start', () => { userMovedCamera = true; });
   function resetView() {
     const halfHorizontal = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-    const distance = Math.max(23.5, 7.55 / Math.max(0.14, halfHorizontal));
-    controls.target.set(0, 1.33, 0);
-    camera.position.set(0.52, 0.37, 0.77).normalize().multiplyScalar(distance).add(controls.target);
-    controls.update();
+    const overview = activeFloor === -1;
+    const distance = Math.max(overview ? 27 : 16.5, (overview ? 7.60 : 6.42) / Math.max(0.14, halfHorizontal));
+    const targetY = overview ? 3.67 : building.levels[activeFloor] + 1.23;
+    controls.target.set(0, targetY, 0);
+    if (overview) camera.position.set(0.54, 0.31, 0.79);
+    else camera.position.set(0.37, 0.13, 0.92);
+    camera.position.normalize().multiplyScalar(distance).add(controls.target);
     reflectionIsDirty = true;
-    render();
+    if (!controls.update()) render();
   }
 
   function resize() {
@@ -205,7 +279,9 @@ function showLibrary() {
     if (!playing || document.hidden) return;
     if (previousFrame === null) previousFrame = now;
     if (now - previousFrame >= 26) {
-      rain.update(Math.min((now - previousFrame) / 1000, 0.06));
+      const delta = Math.min((now - previousFrame) / 1000, 0.06);
+      rain.update(delta);
+      ripples.update(delta);
       previousFrame = now;
       render();
     }
@@ -231,6 +307,17 @@ function showLibrary() {
     userMovedCamera = false;
     resetView();
   });
+  for (const button of floorButtons) {
+    button.addEventListener('click', () => {
+      activeFloor = Number(button.dataset.floor);
+      userMovedCamera = false;
+      for (const floorButton of floorButtons) {
+        floorButton.setAttribute('aria-pressed', String(floorButton === button));
+      }
+      description.textContent = floorDescriptions[activeFloor] ?? overviewDescription;
+      resetView();
+    });
+  }
   motionPreference.addEventListener('change', (event) => {
     playing = !event.matches;
     syncRain();
@@ -240,6 +327,7 @@ function showLibrary() {
   new ResizeObserver(resize).observe(stage);
   resetButton.disabled = false;
   rainButton.disabled = false;
+  for (const button of floorButtons) button.disabled = false;
   sceneMessage.hidden = true;
   syncRain();
 }

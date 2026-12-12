@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b131f">
-    <title>雨中的玻璃图书馆</title>
+    <title>雨中的三层玻璃图书馆</title>
     <link rel="stylesheet" href="./library.css">
     <script type="importmap">
       {
@@ -26,8 +26,8 @@
     </header>
 
     <main>
-      <h1>雨中的玻璃图书馆</h1>
-      <p class="scene-description">雨落在透明的屋顶和外墙上，暖灯照亮里面的书架和阅读桌。</p>
+      <h1>雨中的三层玻璃图书馆</h1>
+      <p class="scene-description" id="scene-description">从暖灯下的入口大厅，沿楼梯走到玻璃屋顶下的阅览室。</p>
       <section class="viewport" aria-label="玻璃图书馆 3D 场景">
         <div class="stage" id="stage">
           <p class="loading" id="scene-message" role="status">正在加载 3D 场景…</p>
@@ -36,9 +36,17 @@
             <p class="loading">开启 JavaScript 即可查看场景。</p>
           </noscript>
         </div>
-        <div class="controls">
-          <button id="reset-view" type="button" disabled>重置视角</button>
-          <button id="toggle-rain" type="button" disabled>暂停雨景</button>
+        <div class="viewport-actions">
+          <div class="floor-views" role="group" aria-label="选择楼层视角">
+            <button type="button" data-floor="-1" aria-pressed="true" disabled>全馆</button>
+            <button type="button" data-floor="0" aria-pressed="false" disabled>一楼</button>
+            <button type="button" data-floor="1" aria-pressed="false" disabled>二楼</button>
+            <button type="button" data-floor="2" aria-pressed="false" disabled>三楼</button>
+          </div>
+          <div class="controls">
+            <button id="reset-view" type="button" disabled>重置视角</button>
+            <button id="toggle-rain" type="button" disabled>暂停雨景</button>
+          </div>
         </div>
         <p class="instructions">拖动旋转 · 滚轮或双指缩放</p>
       </section>

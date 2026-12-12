@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const building = { halfWidth: 5.4, halfDepth: 3.55, floor: 0.33, roof: 3.62 };
+const groundLevel = 0.33;
+const storeyHeight = 2.75;
+export const building = {
+  halfWidth: 5.65,
+  halfDepth: 3.65,
+  floor: groundLevel,
+  levels: [groundLevel, groundLevel + storeyHeight, groundLevel + 2 * storeyHeight],
+  roof: groundLevel + 3 * storeyHeight,
+  storeyHeight,
+};
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const unitPlane = new THREE.PlaneGeometry(1, 1);
@@ -85,11 +94,17 @@ export function createLibraryModel() {
   const model = new THREE.Group();
   model.name = 'Glass Library';
   const random = randomSequence(45);
-  const { halfWidth, halfDepth, floor, roof } = building;
-  const midWall = (roof + floor) / 2;
-  const wallHeight = roof - floor;
+  const { halfWidth, halfDepth, floor, levels, roof } = building;
   const width = 2 * halfWidth;
   const depth = 2 * halfDepth;
+  const opening = { left: 2.93, right: halfWidth - 0.08, halfDepth: 2.24 };
+  const storeys = ['01 Entrance and reading hall', '02 Book stacks and study', '03 Glass-roof reading lounge']
+    .map((name) => {
+      const group = new THREE.Group();
+      group.name = name;
+      model.add(group);
+      return group;
+    });
 
   const frame = material('Graphite aluminium', '#3b5264', { roughness: 0.32, metalness: 0.45 });
   const joints = material('Light steel trim', '#7f9bab', { roughness: 0.26, metalness: 0.42 });
@@ -106,12 +121,15 @@ export function createLibraryModel() {
   const lamp = material('Warm opal light', '#ffd296', {
     emissive: '#ffae52', emissiveIntensity: 1.05, roughness: 0.35,
   });
+  const seamLight = material('Recessed amber light strip', '#ffc88a', {
+    emissive: '#ff9d4d', emissiveIntensity: 1.38, roughness: 0.31,
+  });
   const glass = new THREE.MeshPhysicalMaterial({
     color: '#c6e7fa',
     metalness: 0.08,
     roughness: 0.14,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.15,
     depthWrite: false,
     side: THREE.DoubleSide,
     forceSinglePass: true,
@@ -119,64 +137,135 @@ export function createLibraryModel() {
   glass.name = 'Clear architectural glass';
 
   const platform = assembly('Pavilion foundation and oak floor');
-  platform.box(concrete, [0, 0.128, 0], [11.64, 0.25, 7.85]);
-  platform.box(joints, [0, 0.248, 0], [11.63, 0.036, 7.84]);
+  platform.box(concrete, [0, 0.128, 0], [width + 0.78, 0.25, depth + 0.74]);
+  platform.box(joints, [0, 0.248, 0], [width + 0.77, 0.036, depth + 0.73]);
   const boards = ['#ac7043', '#b37a4c', '#bf8552', '#b78049', '#a86942']
     .map((color, index) => material('Oak floorboard ' + (index + 1), color));
   for (let row = 0; row < 22; row += 1) {
     const z = -3.82 + row * 0.355;
-    platform.box(boards[row % boards.length], [0, floor - 0.04, z], [11.50, 0.08, 0.349]);
+    platform.box(boards[row % boards.length], [0, floor - 0.04, z], [width + 0.62, 0.08, 0.349]);
   }
-  platform.box(concrete, [0, 0.07, 4.34], [2.85, 0.14, 0.88]);
-  platform.box(concrete, [0, 0.143, 4.10], [2.85, 0.15, 0.62]);
-  platform.box(joints, [0, 0.225, 4.21], [2.79, 0.018, 0.035]);
-  model.add(platform.finish());
+  platform.box(concrete, [0, 0.07, 4.39], [2.85, 0.14, 0.88]);
+  platform.box(concrete, [0, 0.143, 4.16], [2.85, 0.15, 0.62]);
+  platform.box(joints, [0, 0.225, 4.27], [2.79, 0.018, 0.035]);
+  storeys[0].add(platform.finish());
+
+  for (let index = 1; index < levels.length; index += 1) {
+    const y = levels[index];
+    const deck = assembly('Oak mezzanine and stair opening');
+    function addDeck(left, right, front, back) {
+      const sizeX = right - left;
+      const sizeZ = back - front;
+      const x = (left + right) / 2;
+      const z = (front + back) / 2;
+      deck.box(frame, [x, y - 0.115, z], [sizeX, 0.16, sizeZ]);
+      const rows = Math.ceil(sizeZ / 0.30);
+      const stride = sizeZ / rows;
+      for (let row = 0; row < rows; row += 1) {
+        deck.box(boards[row % boards.length], [x, y - 0.017, front + (row + 0.5) * stride],
+          [sizeX - 0.009, 0.034, stride - 0.006]);
+      }
+    }
+    addDeck(-halfWidth + 0.02, opening.left, -halfDepth + 0.02, halfDepth - 0.02);
+    addDeck(opening.left, opening.right, -halfDepth + 0.02, -opening.halfDepth);
+    addDeck(opening.left, opening.right, opening.halfDepth, halfDepth - 0.02);
+    deck.plane(glass, [opening.left, y + 0.49, 0], [opening.halfDepth * 2, 0.88, 1], [0, Math.PI / 2, 0]);
+    deck.box(brass, [opening.left, y + 0.95, 0], [0.05, 0.05, opening.halfDepth * 2]);
+    for (const z of [-opening.halfDepth, 0, opening.halfDepth]) {
+      deck.box(joints, [opening.left, y + 0.47, z], [0.042, 0.94, 0.042]);
+    }
+    storeys[index].add(deck.finish());
+  }
 
   const envelope = assembly('All-glass walls, doors, and roof');
   const roofFrame = assembly('Structural mullions and roof frame');
+  const floorLines = [...levels, roof];
   for (const z of [-halfDepth, halfDepth]) {
-    roofFrame.box(frame, [0, roof, z], [width + 0.16, 0.14, 0.12]);
-    roofFrame.box(frame, [0, floor + 0.03, z], [width + 0.15, 0.09, 0.10]);
-    for (const x of [-halfWidth, -3.6, -1.8, 0, 1.8, 3.6, halfWidth]) {
-      if (z === halfDepth && x === 0) continue;
-      roofFrame.box(frame, [x, midWall, z], [0.078, wallHeight, 0.12]);
+    for (const line of floorLines) {
+      roofFrame.box(frame, [0, line - 0.029, z], [width + 0.17, 0.13, 0.13]);
+      if (line !== floor) {
+        roofFrame.box(seamLight, [0, line - 0.098, z + Math.sign(z) * 0.054], [width - 0.18, 0.018, 0.022]);
+      }
     }
-
-    if (z === halfDepth) {
-      for (const x of [-3.6, 3.6]) envelope.plane(glass, [x, midWall, z], [3.6, wallHeight, 1]);
-      for (const x of [-1.8, 0, 1.8]) {
-        const columnHeight = x === 0 ? 2.49 : wallHeight;
-        roofFrame.box(joints, [x, floor + columnHeight / 2, z], [0.045, columnHeight, 0.055]);
+    for (const x of [-halfWidth, -3.76, -1.8, 0, 1.8, 3.76, halfWidth]) {
+      const bottom = z === halfDepth && x === 0 ? levels[1] : floor;
+      roofFrame.box(frame, [x, (roof + bottom) / 2, z], [0.086, roof - bottom, 0.13]);
+    }
+    for (const [index, y] of levels.entries()) {
+      const height = floorLines[index + 1] - y;
+      if (index !== 0 || z !== halfDepth) {
+        envelope.plane(glass, [0, y + height / 2, z], [width, height, 1]);
+        continue;
       }
+      const sidePane = halfWidth - 1.8;
+      for (const side of [-1, 1]) {
+        envelope.plane(glass, [side * (1.8 + sidePane / 2), y + height / 2, z], [sidePane, height, 1]);
+      }
+      const doorHeight = 2.13;
       for (const x of [-0.9, 0.9]) {
-        envelope.plane(glass, [x, floor + 1.245, z + 0.007], [1.78, 2.49, 1]);
-        roofFrame.box(joints, [x, floor + 2.49, z], [1.80, 0.045, 0.07]);
+        envelope.plane(glass, [x, y + doorHeight / 2, z + 0.012], [1.77, doorHeight, 1]);
       }
-      envelope.plane(glass, [0, roof - (wallHeight - 2.49) / 2, z], [3.6, wallHeight - 2.49, 1]);
+      envelope.plane(glass, [0, y + (doorHeight + height) / 2, z], [3.6, height - doorHeight, 1]);
+      roofFrame.box(joints, [0, y + doorHeight, z], [3.6, 0.055, 0.07]);
+      roofFrame.box(joints, [0, y + doorHeight / 2, z + 0.015], [0.045, doorHeight, 0.06]);
       for (const x of [-0.16, 0.16]) {
         roofFrame.box(brass, [x, 1.45, z + 0.065], [0.042, 0.38, 0.048]);
       }
-    } else {
-      envelope.plane(glass, [0, midWall, z], [width, wallHeight, 1]);
     }
   }
   for (const x of [-halfWidth, halfWidth]) {
-    envelope.plane(glass, [x, midWall, 0], [depth, wallHeight, 1], [0, Math.PI / 2, 0]);
-    roofFrame.box(frame, [x, roof, 0], [0.14, 0.14, depth]);
-    roofFrame.box(frame, [x, floor + 0.03, 0], [0.10, 0.09, depth]);
-    for (const z of [-1.78, 0, 1.78]) roofFrame.box(frame, [x, midWall, z], [0.12, wallHeight, 0.07]);
+    envelope.plane(glass, [x, (roof + floor) / 2, 0], [depth, roof - floor, 1], [0, Math.PI / 2, 0]);
+    for (const line of floorLines) {
+      roofFrame.box(frame, [x, line - 0.029, 0], [0.13, 0.13, depth]);
+      if (line !== floor) {
+        roofFrame.box(seamLight, [x + Math.sign(x) * 0.054, line - 0.098, 0], [0.022, 0.018, depth - 0.16]);
+      }
+    }
+    for (const z of [-1.83, 0, 1.83]) {
+      roofFrame.box(frame, [x, (roof + floor) / 2, z], [0.12, roof - floor, 0.075]);
+    }
   }
-  envelope.plane(glass, [0, roof + 0.027, 0], [width, depth, 1], [-Math.PI / 2, 0, 0]);
-  for (const x of [-3.6, -1.8, 0, 1.8, 3.6]) roofFrame.box(joints, [x, roof, 0], [0.058, 0.079, depth]);
-  for (const z of [-1.78, 0, 1.78]) roofFrame.box(frame, [0, roof, z], [width, 0.064, 0.063]);
-  roofFrame.box(frame, [0, 3.25, halfDepth + 0.062], [1.9, 0.32, 0.10]);
-  roofFrame.plane(librarySign(), [0, 3.25, halfDepth + 0.116], [1.68, 0.37, 1]);
+  envelope.plane(glass, [0, roof + 0.038, 0], [width, depth, 1], [-Math.PI / 2, 0, 0]);
+  for (const x of [-3.76, -1.8, 0, 1.8, 3.76]) roofFrame.box(joints, [x, roof + 0.01, 0], [0.064, 0.08, depth]);
+  for (const z of [-1.83, 0, 1.83]) roofFrame.box(frame, [0, roof + 0.01, z], [width, 0.066, 0.067]);
+  roofFrame.box(frame, [0, 2.72, halfDepth + 0.077], [1.78, 0.29, 0.106]);
+  roofFrame.plane(librarySign(), [0, 2.72, halfDepth + 0.132], [1.65, 0.32, 1]);
   model.add(envelope.finish(), roofFrame.finish());
+
+  const staircase = assembly('Two connecting oak and brass stair flights');
+  for (let flight = 0; flight < levels.length - 1; flight += 1) {
+    const firstY = levels[flight];
+    const lastY = levels[flight + 1];
+    const firstZ = opening.halfDepth * (flight === 0 ? 1 : -1);
+    const lastZ = -firstZ;
+    const x = flight === 0 ? 3.61 : 4.91;
+    const stepCount = 16;
+    const rise = (lastY - firstY) / stepCount;
+    const tread = (lastZ - firstZ) / stepCount;
+    for (let step = 0; step < stepCount; step += 1) {
+      const z = firstZ + (step + 0.5) * tread;
+      const y = firstY + (step + 1) * rise;
+      staircase.box(wood, [x, y - 0.042, z], [1.17, 0.084, Math.abs(tread) + 0.027]);
+      staircase.box(brass, [x, y - 0.021, z - tread / 2], [1.09, 0.018, 0.027]);
+      if ((step + 1) % 4 === 0 || step === 0) {
+        for (const side of [-1, 1]) {
+          staircase.box(joints, [x + side * 0.552, y + 0.45, z], [0.036, 0.90, 0.036]);
+        }
+      }
+    }
+    const angle = Math.atan2(firstY - lastY, lastZ - firstZ);
+    const length = Math.hypot(lastY - firstY, lastZ - firstZ);
+    for (const side of [-1, 1]) {
+      const edgeX = x + side * 0.552;
+      staircase.box(frame, [edgeX, (firstY + lastY) / 2 - 0.06, 0], [0.073, 0.16, length], [angle, 0, 0]);
+      staircase.box(brass, [edgeX, (firstY + lastY) / 2 + 0.99, 0], [0.055, 0.046, length], [angle, 0, 0]);
+    }
+  }
+  model.add(staircase.finish());
 
   const bookMaterials = ['#ca825a', '#be6859', '#c49563', '#587f80', '#396b79', '#638c6e', '#98595f', '#cfb083', '#788da5']
     .map((color, index) => material('Book cloth ' + (index + 1), color));
-  const shelves = assembly('Oak bookshelves and books');
-  function bookcase(centerX, centerZ, caseWidth, rows) {
+  function bookcase(shelves, floor, centerX, centerZ, caseWidth, rows) {
     const caseDepth = 0.62;
     const shelfHeight = 0.47;
     const toe = floor + 0.08;
@@ -206,15 +295,7 @@ export function createLibraryModel() {
       }
     }
   }
-  for (const x of [-3.6, 0, 3.6]) bookcase(x, -2.49, 2.89, 4);
-  bookcase(-3.0, -0.66, 2.48, 2);
-  model.add(shelves.finish());
-
-  const furniture = assembly('Reading tables, chairs, and open books');
-  const lights = new THREE.Group();
-  lights.name = 'Library lighting';
-
-  function table(x, z, length) {
+  function table(furniture, floor, x, z, length) {
     const tabletop = floor + 0.82;
     furniture.box(wood, [x, tabletop, z], [length, 0.08, 1.1]);
     for (const dx of [-1, 1]) {
@@ -242,24 +323,102 @@ export function createLibraryModel() {
     furniture.cylinder(lamp, [x + 0.55, tabletop + 0.45, z - 0.21], [0.29, 0.16, 0.29]);
   }
 
-  table(2.6, 1.31, 2.83);
-  table(-2.85, 1.84, 2.20);
-  for (const [x, z, w] of [[2.6, 1.31, 2.69], [-2.85, 1.84, 2.2], [-3.4, -2.0, 2.65], [0, -2.0, 2.65], [3.4, -2.0, 2.65]]) {
-    furniture.box(frame, [x, 2.91, z], [w, 0.12, 0.24]);
-    furniture.box(lamp, [x, 2.841, z], [w - 0.08, 0.035, 0.198]);
-    for (const offset of [-0.36, 0.36]) {
-      furniture.cylinder(brass, [x + w * offset, 3.26, z], [0.023, 0.68, 0.023]);
+  const furnishings = [
+    {
+      cases: [[-3.75, -2.56, 2.6, 3], [-0.62, -2.56, 2.78, 3]],
+      tables: [[-2.9, 1.13, 2.65]],
+      fixtures: [[-2.9, 1.13, 2.48], [0.60, -1.45, 2.24], [-3.6, -2.10, 2.37]],
+      plants: [[-4.82, 2.52, 0.8], [1.91, -2.80, 0.7]],
+    },
+    {
+      cases: [[-3.82, -2.57, 2.43, 4], [-0.94, -2.57, 2.67, 4], [1.83, -2.57, 1.93, 4],
+        [-3.46, -0.23, 2.62, 2], [-0.34, -0.43, 2.50, 2]],
+      tables: [[-2.82, 1.54, 2.54]],
+      fixtures: [[-2.9, 1.48, 2.36], [-3.26, -1.88, 2.65], [0.55, -1.86, 2.28]],
+      plants: [[-4.94, 2.65, 0.67]],
+    },
+    {
+      cases: [[-3.66, -2.66, 2.53, 2], [-0.55, -2.66, 2.70, 2]],
+      tables: [[-2.72, 0.37, 2.78]],
+      fixtures: [[-2.72, 0.37, 2.25], [0.82, 1.09, 1.81], [-0.65, -2.08, 2.14]],
+      plants: [[-4.82, 2.64, 1.02], [2.22, -2.70, 0.92], [-4.84, -1.48, 0.72]],
+    },
+  ];
+  const clay = material('Glazed clay planters', '#ab785a', { roughness: 0.47 });
+  const soil = material('Planter soil', '#392e27');
+  const rust = material('Cinnamon lounge upholstery', '#b77b60');
+  const rug = material('Petrol blue reading rug', '#3e6668');
+  const slateScreen = material('Reception display', '#263e51', { roughness: 0.39 });
+
+  function plant(furniture, y, x, z, size) {
+    furniture.cylinder(clay, [x, y + size * 0.27, z], [size * 0.47, size * 0.54, size * 0.47]);
+    furniture.cylinder(soil, [x, y + size * 0.54, z], [size * 0.43, 0.015, size * 0.43]);
+    for (let stem = 0; stem < 8; stem += 1) {
+      const angle = stem * 2.39996;
+      const reach = size * (0.10 + random() * 0.20);
+      const center = [x + Math.cos(angle) * reach, y + size * (0.66 + 0.39 * random()), z + Math.sin(angle) * reach];
+      furniture.leaves(stem % 2 ? foliage : lighterLeaves, center, [size * 0.35, size * 0.46, size * 0.35]);
     }
-    const pool = new THREE.PointLight('#ffba76', 16, 8, 2);
-    pool.name = 'Amber pendant';
-    pool.position.set(x, 2.67, z);
-    lights.add(pool);
   }
-  const roomFill = new THREE.PointLight('#ffc890', 12, 9, 2);
-  roomFill.name = 'Central warm fill';
-  roomFill.position.set(0, 2.38, 0.17);
-  lights.add(roomFill);
-  model.add(furniture.finish(), lights);
+
+  for (const [index, plan] of furnishings.entries()) {
+    const y = levels[index];
+    const shelves = assembly('Oak bookshelves and books');
+    const furniture = assembly('Reading tables, chairs, and open books');
+    for (const shelf of plan.cases) bookcase(shelves, y, ...shelf);
+    for (const site of plan.tables) table(furniture, y, ...site);
+    for (const site of plan.plants) plant(furniture, y, ...site);
+
+    if (index === 0) {
+      const deskY = y + 1.02;
+      furniture.box(walnut, [0.50, y + 0.464, -0.85], [2.61, 0.93, 0.64]);
+      furniture.box(wood, [0.50, deskY - 0.029, -0.85], [2.76, 0.09, 0.73]);
+      for (let slat = 0; slat < 23; slat += 1) {
+        furniture.box(wood, [-0.78 + slat * 0.116, y + 0.47, -0.515], [0.069, 0.86, 0.025]);
+      }
+      furniture.box(brass, [0.50, y + 0.066, -0.481], [2.66, 0.033, 0.032]);
+      furniture.box(frame, [0.82, deskY + 0.085, -0.91], [0.080, 0.18, 0.075]);
+      furniture.box(slateScreen, [0.82, deskY + 0.24, -0.89], [0.54, 0.32, 0.052], [-0.10, -0.16, 0]);
+      furniture.box(paper, [-0.09, deskY + 0.025, -0.66], [0.34, 0.024, 0.25], [0, 0.22, 0]);
+    }
+    if (index === 2) {
+      furniture.box(rug, [0.74, y + 0.01, 1.40], [2.62, 0.018, 2.21]);
+      for (const x of [-0.28, 1.76]) {
+        furniture.box(walnut, [x, y + 0.215, 1.62], [0.77, 0.38, 0.72]);
+        furniture.box(rust, [x, y + 0.445, 1.60], [0.77, 0.12, 0.70]);
+        furniture.box(linen, [x, y + 0.58, 1.91], [0.75, 0.58, 0.13], [-0.10, 0, 0]);
+      }
+      furniture.cylinder(brass, [0.74, y + 0.24, 1.29], [0.076, 0.47, 0.076]);
+      furniture.cylinder(wood, [0.74, y + 0.49, 1.29], [0.72, 0.069, 0.72]);
+      furniture.box(paper, [0.71, y + 0.54, 1.33], [0.26, 0.02, 0.20], [0, -0.37, 0]);
+    }
+
+    const lights = new THREE.Group();
+    lights.name = 'Reading and shelf lighting';
+    for (const [x, z, length] of plan.fixtures) {
+      const fixtureY = y + 2.34;
+      if (index === 2) {
+        for (const offset of [-0.32, 0, 0.32]) {
+          const lampX = x + length * offset;
+          const lampY = fixtureY - (offset === 0 ? 0.10 : 0);
+          furniture.cylinder(brass, [lampX, lampY + 0.22, z], [0.024, 0.40, 0.024]);
+          furniture.cylinder(brass, [lampX, lampY + 0.046, z], [0.37, 0.085, 0.37]);
+          furniture.cylinder(lamp, [lampX, lampY - 0.021, z], [0.33, 0.066, 0.33]);
+        }
+      } else {
+        furniture.box(frame, [x, fixtureY, z], [length, 0.085, 0.18]);
+        furniture.box(lamp, [x, fixtureY - 0.049, z], [length - 0.06, 0.025, 0.143]);
+        for (const offset of [-0.36, 0.36]) {
+          furniture.cylinder(brass, [x + length * offset, fixtureY + 0.15, z], [0.022, 0.28, 0.022]);
+        }
+      }
+      const pool = new THREE.PointLight(index === 2 ? '#ffd5a6' : '#ffba76', 15.4, 5.4, 2);
+      pool.name = 'Amber pendant';
+      pool.position.set(x, fixtureY - 0.26, z);
+      lights.add(pool);
+    }
+    storeys[index].add(shelves.finish(), furniture.finish(), lights);
+  }
 
   const exterior = assembly('Rain-soaked plaza, garden, and paths');
   exterior.plane(material('Wet courtyard base', '#172b3b', { roughness: 0.31 }), [0, -0.035, 0], [55, 55, 1], [-Math.PI / 2, 0, 0]);
