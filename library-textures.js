@@ -80,6 +80,45 @@ export function createLibrarySurfaces() {
   return { oak, stone, fabric };
 }
 
+export function createFloorShade(plan, index, width, depth) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 336;
+  const brush = canvas.getContext('2d');
+  brush.scale(canvas.width / width, canvas.height / depth);
+  brush.translate(width / 2, depth / 2);
+  function pool(x, z, rx, rz, opacity) {
+    brush.save();
+    brush.translate(x, z);
+    brush.scale(rx, rz);
+    brush.globalAlpha = opacity;
+    const gradient = brush.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, '#190b05');
+    gradient.addColorStop(0.55, '#190b05b3');
+    gradient.addColorStop(1, '#190b0500');
+    brush.fillStyle = gradient;
+    brush.fillRect(-1, -1, 2, 2);
+    brush.restore();
+  }
+  for (const [x, z, span] of plan.cases) {
+    for (let t = -span / 2 + 0.15; t < span / 2; t += 0.29) pool(x + t, z, 0.58, 0.72, 0.34);
+  }
+  for (const [x, z, span] of plan.tables) {
+    pool(x, z, span * 0.79, 1.30, 0.51);
+    for (const side of [-1, 1]) {
+      for (const sign of [-1, 1]) {
+        pool(x + side * 0.43, z + sign * 0.82, 0.49, 0.53, 0.51);
+        pool(x + side * (span / 2 - 0.15), z + sign * 0.43, 0.18, 0.19, 0.56);
+      }
+    }
+  }
+  for (const [x, z, size] of plan.plants) pool(x, z, size * 0.62, size * 0.51, 0.65);
+  if (index === 0) pool(0.5, -0.85, 2.04, 0.91, 0.75);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function createStormSky() {
   const width = 384;
   const height = 192;
@@ -93,7 +132,7 @@ export function createStormSky() {
           + 0.29 * noise(u, v, 11, 21, 37)
           + 0.18 * noise(u, v, 23, 39, 47);
         const glow = Math.pow(0.5 + 0.5 * Math.cos((u - 0.63) * Math.PI * 2), 3);
-        const light = horizon * (19 + 22 * glow) + (cloud - 0.48) * 31;
+        const light = horizon * (35 + 28 * glow) + (cloud - 0.48) * 45;
         pixels.set([13 + light * 0.86, 22 + light, 37 + light * 1.09, 255], (y * width + x) * 4);
       }
     }

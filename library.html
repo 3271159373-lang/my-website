@@ -2,10 +2,10 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b131f">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0a1821">
     <title>雨中的三层玻璃图书馆</title>
-    <link rel="stylesheet" href="./library.css?v=4">
+    <link rel="stylesheet" href="./library.css?v=5">
     <script type="importmap">
       {
         "imports": {
@@ -14,43 +14,43 @@
         }
       }
     </script>
-    <script type="module" src="./library.js?v=4"></script>
+    <script type="module" src="./library.js?v=5"></script>
   </head>
   <body>
-    <header class="topbar">
-      <nav aria-label="站点导航">
-        <a href="./index.html"><span aria-hidden="true">←</span> 我的网站</a>
-        <a href="./studio.html">3D 模型工作台</a>
-      </nav>
-      <a class="download" href="./glass-library.glb?v=4" download="glass-library.glb">下载模型 <span>GLB</span></a>
-    </header>
-
-    <main>
-      <h1>雨中的三层玻璃图书馆</h1>
-      <p class="scene-description" id="scene-description">从暖灯下的入口大厅，沿楼梯走到玻璃屋顶下的阅览室。</p>
-      <section class="viewport" aria-label="玻璃图书馆 3D 场景">
-        <div class="stage" id="stage">
-          <p class="loading" id="scene-message" role="status">正在加载 3D 场景…</p>
-          <noscript>
-            <style>#scene-message { display: none; }</style>
-            <p class="loading">开启 JavaScript 即可查看场景。</p>
-          </noscript>
-        </div>
-        <div class="viewport-actions">
-          <div class="floor-views" role="group" aria-label="选择楼层视角">
-            <button type="button" data-floor="-1" aria-pressed="true" disabled>全馆</button>
-            <button type="button" data-floor="0" aria-pressed="false" disabled>一楼</button>
-            <button type="button" data-floor="1" aria-pressed="false" disabled>二楼</button>
-            <button type="button" data-floor="2" aria-pressed="false" disabled>三楼</button>
-          </div>
-          <div class="controls">
-            <button id="reset-view" type="button" disabled>重置视角</button>
-            <button id="toggle-readers" type="button" disabled>暂停人物</button>
-            <button id="toggle-rain" type="button" disabled>暂停雨景</button>
-          </div>
-        </div>
-        <p class="instructions">拖动旋转 · 滚轮或双指缩放</p>
+    <main class="viewport" aria-label="玻璃图书馆 3D 场景">
+      <div class="stage" id="stage">
+        <p class="loading" id="scene-message" role="status">正在加载图书馆…</p>
+        <noscript>
+          <style>#scene-message { display: none; }</style>
+          <p class="loading">开启 JavaScript 即可查看场景。</p>
+        </noscript>
+      </div>
+      <header class="topbar">
+        <nav aria-label="站点导航">
+          <a href="./index.html"><span aria-hidden="true">←</span> 首页</a>
+          <a href="./studio.html">3D 工作台</a>
+        </nav>
+        <a class="download" href="./glass-library.glb?v=5" download="glass-library.glb">
+          <span class="download-icon" aria-hidden="true">↓</span> 下载模型 <span class="format">GLB</span>
+        </a>
+      </header>
+      <section class="caption" aria-live="polite">
+        <h1 id="scene-title">雨中图书馆</h1>
+        <p id="scene-description">拖动旋转，滚轮或双指缩放</p>
       </section>
+      <div class="tools">
+        <div class="floor-views" role="group" aria-label="选择楼层视角">
+          <button type="button" data-floor="-1" aria-pressed="true" disabled>全馆</button>
+          <button type="button" data-floor="0" aria-pressed="false" disabled>一楼</button>
+          <button type="button" data-floor="1" aria-pressed="false" disabled>二楼</button>
+          <button type="button" data-floor="2" aria-pressed="false" disabled>三楼</button>
+        </div>
+        <div class="controls">
+          <button id="reset-view" type="button" disabled><span aria-hidden="true">↺</span> 重置视角</button>
+          <button id="toggle-readers" type="button" disabled>暂停人物</button>
+          <button id="toggle-rain" type="button" disabled>暂停雨景</button>
+        </div>
+      </div>
     </main>
   </body>
 </html>

@@ -5,9 +5,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { building, createLibraryModel, entranceCanopy } from './library-model.js?v=4';
-import { addReaderShadows } from './library-readers.js?v=4';
-import { createStormSky } from './library-textures.js';
+import { building, createLibraryModel, entranceCanopy } from './library-model.js?v=5';
+import { addReaderShadows } from './library-readers.js?v=5';
+import { createStormSky } from './library-textures.js?v=5';
+import { createCity, addGardenLights, wetWindows } from './library-night.js?v=5';
 
 function wetCourtyard() {
   const shader = {
@@ -36,13 +37,14 @@ function wetCourtyard() {
         vec2 p = courtyardPosition;
         float patches = sin(p.x * 1.2 + cos(p.y * 0.65)) * cos(p.y * 1.5 + p.x * 0.13);
         float grain = fract(sin(dot(floor(p * 65.0), vec2(14.21, 77.71))) * 43758.5453);
-        vec2 blur = vec2(0.0024, 0.0062);
-        uv += vec2(sin(p.y * 21.0), cos(p.x * 23.0)) * 0.00065;
+        vec2 blur = vec2(0.0012, 0.0042);
+        float wave = sin(p.y * 31.0 + sin(3.0 * p.x)) + sin(p.y * 17.0 + p.x * 1.8);
+        uv += vec2(wave, grain * 1.6 + cos(p.x * 13.0)) * 0.00092;
         vec3 reflected = texture2D(tDiffuse, uv).rgb * 0.48;
         reflected += texture2D(tDiffuse, uv + blur).rgb * 0.26;
         reflected += texture2D(tDiffuse, uv - blur).rgb * 0.26;
         vec3 slate = color * (0.89 + grain * 0.13);
-        float sheen = mix(0.19, 0.53, smoothstep(-0.32, 0.87, patches));
+        float sheen = mix(0.37, 0.68, smoothstep(-0.32, 0.87, patches));
         float groundFade = 1.0 - smoothstep(23.0, 51.0, length(p));
         gl_FragColor = vec4(mix(slate, reflected, sheen), groundFade);
         #include <tonemapping_fragment>
@@ -52,7 +54,7 @@ function wetCourtyard() {
     `,
   };
   const ground = new Reflector(new THREE.PlaneGeometry(106, 106), {
-    color: '#2a3c4a',
+    color: '#203645',
     textureWidth: 1024,
     textureHeight: 768,
     multisample: 0,
@@ -69,7 +71,7 @@ function wetCourtyard() {
 }
 
 function createRain() {
-  const count = 1680;
+  const count = 2650;
   const rainCeiling = building.roof + 9;
   const drops = [];
   const vertices = new Float32Array(count * 6);
@@ -79,7 +81,7 @@ function createRain() {
   geometry.setAttribute('position', positions);
   geometry.setAttribute('color', new THREE.BufferAttribute(shades, 3));
   const material = new THREE.LineBasicMaterial({
-    color: '#b4d3e7', vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false,
+    color: '#b4d3e7', vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false,
   });
   const lines = new THREE.LineSegments(geometry, material);
   lines.layers.set(1);
@@ -103,7 +105,7 @@ function createRain() {
     drops.push({
       x, z, y: bottom + Math.random() * (rainCeiling - bottom),
       speed: 8.8 + Math.random() * 6.5,
-      length: 0.18 + Math.random() * 0.36,
+      length: 0.13 + Math.random() * 0.28,
     });
     const shine = 0.32 + Math.random() * 0.57;
     shades.set([shine, shine, shine, shine * 0.11, shine * 0.11, shine * 0.11], index * 6);
@@ -114,7 +116,8 @@ function createRain() {
       const drop = drops[index];
       drop.x += drop.speed * delta * 0.23;
       drop.y -= drop.speed * delta;
-      if (drop.y < landingHeight(drop.x, drop.z) || drop.x > 19) {
+      if (drop.y < landingHeight(drop.x, drop.z) ||
+          drop.y + drop.length < landingHeight(drop.x - drop.length * 0.23, drop.z) || drop.x > 19) {
         drop.x = (Math.random() - 0.5) * 35;
         drop.z = (Math.random() - 0.5) * 29;
         drop.y = rainCeiling - 1 + Math.random() * 2;
@@ -202,31 +205,35 @@ function showLibrary() {
   const floorButtons = document.querySelectorAll('[data-floor]');
   const description = document.querySelector('#scene-description');
   const overviewDescription = description.textContent;
-  const floorDescriptions = [
-    '一楼大厅设有接待台、书架和入口阅读区。',
-    '二楼是藏书区，靠窗设有自习桌。',
-    '三楼的玻璃屋顶下设有阅读桌、休闲座椅和绿植。',
+  const title = document.querySelector('#scene-title');
+  const overviewTitle = title.textContent;
+  const viewpoints = [
+    { name: '一楼 · 借阅大厅', eye: [2.54, 1.55, 3.21], focus: [-1.03, 1.13, -0.80] },
+    { name: '二楼 · 藏书区', eye: [3.93, 1.55, 3.28], focus: [-1.46, 1.03, -0.55] },
+    { name: '三楼 · 临窗阅览室', eye: [2.47, 1.43, -0.78], focus: [-0.63, 1.03, 1.27] },
   ];
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new THREE.Scene();
   const sky = createStormSky();
   scene.background = sky;
-  scene.backgroundIntensity = 0.96;
+  scene.backgroundIntensity = 1.28;
   scene.environment = sky;
   scene.environmentIntensity = 1.12;
-  scene.fog = new THREE.FogExp2('#263847', 0.024);
+  scene.fog = new THREE.FogExp2('#284656', 0.017);
   const libraryModel = createLibraryModel();
+  const rainSeconds = wetWindows(libraryModel);
   addReaderShadows(libraryModel);
   const mixer = new THREE.AnimationMixer(libraryModel);
   mixer.clipAction(libraryModel.animations[0]).play();
   mixer.update(0);
   libraryModel.getObjectByName('Wet courtyard base').visible = false;
-  scene.add(libraryModel);
+  scene.add(libraryModel, createCity());
+  addGardenLights(scene);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.17), 1.58));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -234,7 +241,7 @@ function showLibrary() {
   renderer.domElement.setAttribute('aria-label', '雨中玻璃图书馆的可旋转三维视图');
   stage.append(renderer.domElement);
 
-  const ambient = new THREE.HemisphereLight('#c4dcf4', '#63534c', 1.42);
+  const ambient = new THREE.HemisphereLight('#c4dcf4', '#63534c', 1.15);
   const skylight = new THREE.DirectionalLight('#bbd6ff', 1.48);
   skylight.position.set(-10, 18, 7);
   skylight.target.position.set(0, 3.1, 0);
@@ -262,13 +269,13 @@ function showLibrary() {
   const rain = createRain();
   const ripples = createRipples();
   scene.add(rain.lines, ripples.lines);
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.08, 110);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.035, 165);
   camera.layers.enable(1);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.minPolarAngle = 0.23;
-  controls.maxPolarAngle = 1.46;
-  controls.minDistance = 6;
-  controls.maxDistance = 53;
+  // Indoors the orbit rig supplies look direction and zoom around a fixed eye.
+  const rig = camera.clone();
+  const controls = new OrbitControls(rig, renderer.domElement);
+  const indoorEye = new THREE.Vector3();
+  let activeFloor = -1;
   controls.enablePan = false;
   let composer = null;
   if (renderer.extensions.has('EXT_color_buffer_float')) {
@@ -278,10 +285,17 @@ function showLibrary() {
     const samples = supportedSamples.find((count) => count <= 4) ?? 0;
     composer.renderTarget1.samples = composer.renderTarget2.samples = samples;
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.49, 0.95));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.17, 0.44, 1.10));
     composer.addPass(new OutputPass());
   }
   function render() {
+    camera.quaternion.copy(rig.quaternion);
+    camera.position.copy(activeFloor === -1 ? rig.position : indoorEye);
+    const fov = activeFloor === -1 ? 35 : controls.getDistance();
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     if (composer) composer.render();
     else renderer.render(scene, camera);
   }
@@ -291,17 +305,30 @@ function showLibrary() {
   });
 
   let userMovedCamera = false;
-  let activeFloor = -1;
   controls.addEventListener('start', () => { userMovedCamera = true; });
   function resetView() {
-    const halfHorizontal = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-    const overview = activeFloor === -1;
-    const distance = Math.max(overview ? 26.8 : 15.75, (overview ? 7.71 : 6.54) / Math.max(0.14, halfHorizontal));
-    const targetY = overview ? 3.79 : building.levels[activeFloor] + 1.23;
-    controls.target.set(0, targetY, 0);
-    if (overview) camera.position.set(0.49, 0.28, 0.83);
-    else camera.position.set(0.37, 0.13, 0.92);
-    camera.position.normalize().multiplyScalar(distance).add(controls.target);
+    if (activeFloor === -1) {
+      controls.minPolarAngle = 0.23;
+      controls.maxPolarAngle = 1.54;
+      controls.minDistance = 8.7;
+      controls.maxDistance = 66;
+      controls.rotateSpeed = 0.82;
+      const distance = Math.max(25.1, 24.3 / Math.max(0.37, camera.aspect));
+      controls.target.set(0, 3.51, 0);
+      rig.position.set(0.45, 0.26, 0.88).normalize().multiplyScalar(distance).add(controls.target);
+    } else {
+      const { eye, focus } = viewpoints[activeFloor];
+      indoorEye.fromArray(eye);
+      indoorEye.y += building.levels[activeFloor];
+      controls.minPolarAngle = 0.59;
+      controls.maxPolarAngle = 2.52;
+      controls.minDistance = 32;
+      controls.maxDistance = 96;
+      controls.rotateSpeed = -0.34;
+      controls.target.set(0, 0, 0);
+      const fov = THREE.MathUtils.clamp(69 / camera.aspect + 12, 55, 91);
+      rig.position.fromArray(eye).sub(new THREE.Vector3(...focus)).setLength(fov);
+    }
     reflectionIsDirty = true;
     if (!controls.update()) render();
   }
@@ -310,6 +337,8 @@ function showLibrary() {
     const width = Math.max(1, stage.clientWidth);
     const height = Math.max(1, stage.clientHeight);
     camera.aspect = width / height;
+    rig.aspect = camera.aspect;
+    rig.updateProjectionMatrix();
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     if (composer) composer.setSize(width, height);
@@ -330,6 +359,7 @@ function showLibrary() {
     if (now - previousFrame >= 26) {
       const delta = Math.min((now - previousFrame) / 1000, 0.25);
       if (rainPlaying) {
+        rainSeconds.value += delta;
         rain.update(Math.min(delta, 0.06));
         ripples.update(delta);
       }
@@ -378,7 +408,8 @@ function showLibrary() {
       for (const floorButton of floorButtons) {
         floorButton.setAttribute('aria-pressed', String(floorButton === button));
       }
-      description.textContent = floorDescriptions[activeFloor] ?? overviewDescription;
+      title.textContent = viewpoints[activeFloor]?.name ?? overviewTitle;
+      description.textContent = activeFloor === -1 ? overviewDescription : '拖动环顾四周，滚轮或双指缩放';
       resetView();
     });
   }

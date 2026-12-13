@@ -31,6 +31,11 @@ const readers = [
 ];
 
 const cycle = 20;
+const studyGroup = [
+  { coat: '#5a7978', trousers: '#383941', hair: '#241e1f', skin: '#e8aa81', style: 'bob' },
+  { coat: '#a4513b', trousers: '#333349', hair: '#283038', skin: '#bd7958', style: 'bun' },
+  { coat: '#d3ae7d', trousers: '#26383c', hair: '#54392a', skin: '#dfa17d', style: 'short' },
+];
 const sphere = new THREE.SphereGeometry(0.5, 14, 10);
 const box = new THREE.BoxGeometry();
 const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
@@ -97,10 +102,11 @@ function makeReader(parent, name, outfit) {
   const head = joint(torso, name + '_Head', [0, 0.608, 0.012], face);
   const limbs = [-1, 1].map((side) => {
     const prefix = name + (side < 0 ? '_Left' : '_Right');
+    const elbow = outfit.seated ? -1.15 : -0.33;
     const arm = joint(torso, prefix + 'Arm', [side * 0.203, 0.473, 0], [
       [sphere, coat, [0, -0.116, 0], [0.135, 0.373, 0.153]],
-      [sphere, coat, [0, -0.36, 0.046], [0.112, 0.311, 0.119], -0.33],
-      [sphere, skin, [0, -0.51, 0.093], [0.092, 0.146, 0.105], -0.3],
+      [sphere, coat, [0, -0.235 - 0.14 * Math.cos(elbow), -0.14 * Math.sin(elbow)], [0.112, 0.311, 0.119], elbow],
+      [sphere, skin, [0, -0.235 - 0.29 * Math.cos(elbow), -0.29 * Math.sin(elbow)], [0.092, 0.146, 0.105], elbow],
     ]);
     const thigh = joint(root, prefix + 'Thigh', [side * 0.087, 0, 0], [
       [sphere, trousers, [0, -0.195, 0], [0.165, 0.52, 0.202]],
@@ -133,7 +139,10 @@ function poseReader(actor, path, reader, time) {
   const location = path.getPointAt(along);
   const facing = path.getTangentAt(along);
   const turn = THREE.MathUtils.smoothstep(elapsed, cycle / 2 - 1.18, cycle / 2 - 0.1);
-  const yaw = Math.atan2(facing.x, facing.z) + (returning ? Math.PI : 0) + turn * Math.PI;
+  const heading = Math.atan2(facing.x, facing.z) + (returning ? Math.PI : 0);
+  const browse = THREE.MathUtils.smoothstep(elapsed, reader.duration - 0.32, reader.duration + 0.54);
+  const lookAtBooks = Math.atan2(Math.sin(Math.PI - heading), Math.cos(Math.PI - heading));
+  const yaw = heading + turn * Math.PI + lookAtBooks * browse * (1 - turn);
   actor.root.position.copy(location);
   actor.root.rotation.y = yaw;
 
@@ -166,7 +175,34 @@ function poseReader(actor, path, reader, time) {
   }
 }
 
-export function addReaders(model, levels) {
+function seatReaders(visitors, levels, tables, tracks) {
+  for (const [index, outfit] of studyGroup.entries()) {
+    const actor = makeReader(visitors, 'Student_' + (index + 1), { ...outfit, scale: 1, seated: true });
+    const [x, z] = tables[index];
+    actor.root.position.set(x + 0.43, levels[index], z + 0.82);
+    actor.root.rotation.y = Math.PI;
+    actor.torso.position.y = 0.535;
+    actor.torso.rotation.x = 0.16;
+    for (const { thigh, shin, arm, side } of actor.limbs) {
+      thigh.position.y = 0.535;
+      thigh.rotation.x = -1.47;
+      shin.rotation.x = 1.47;
+      arm.rotation.x = -0.82;
+      arm.rotation.z = -side * 0.06;
+    }
+    const times = [];
+    const rotations = [];
+    for (let i = 0; i <= 80; i++) {
+      const phase = i * Math.PI / 40;
+      times.push(cycle * i / 80);
+      actor.head.rotation.set(0.39 + 0.105 * Math.sin(phase * 3 + index), 0.135 * Math.sin(phase * 7 + index), 0);
+      actor.head.quaternion.toArray(rotations, rotations.length);
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(actor.head.name + '.quaternion', times, rotations));
+  }
+}
+
+export function addReaders(model, levels, tables) {
   const visitors = new THREE.Group();
   visitors.name = 'Library visitors';
   model.add(visitors);
@@ -192,6 +228,10 @@ export function addReaders(model, levels) {
       tracks.push(new Track(node.name + '.' + property, times, values).optimize());
     }
   }
+  const students = new THREE.Group();
+  students.name = 'Quiet reading';
+  model.add(students);
+  seatReaders(students, levels, tables, tracks);
   model.animations.push(new THREE.AnimationClip('A walk through the library', cycle, tracks));
 }
 

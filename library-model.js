@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createLibrarySurfaces } from './library-textures.js';
-import { addReaders } from './library-readers.js?v=4';
+import { createFloorShade, createLibrarySurfaces } from './library-textures.js?v=5';
+import { addReaders } from './library-readers.js?v=5';
 
 const groundLevel = 0.33;
 const storeyHeight = 2.75;
@@ -92,7 +92,7 @@ function randomSequence(seed) {
   };
 }
 
-function librarySign() {
+function librarySign(text = '图 书 馆') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
@@ -101,10 +101,10 @@ function librarySign() {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillStyle = '#fff2db';
-  context.fillText('图 书 馆', 256, 68);
+  context.fillText(text, 256, 68);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return material('Illuminated library sign', '#fff6dc', {
+  return material('Sign ' + text, '#fff6dc', {
     map: texture,
     emissiveMap: texture,
     emissive: '#ffdaa6',
@@ -132,6 +132,7 @@ export function createLibraryModel() {
     });
 
   const frame = material('Graphite aluminium', '#374752', { roughness: 0.29, metalness: 0.63 });
+  const ceiling = material('Matt oak ceiling', '#72513c', { roughness: 0.93 }, textures.oak);
   const joints = material('Light steel trim', '#8096a1', { roughness: 0.26, metalness: 0.5 });
   const concrete = material('Slate foundation', '#58636b', { roughness: 0.64 }, textures.stone);
   const paving = material('Wet slate pavers', '#62717b', { roughness: 0.24, metalness: 0.1 }, textures.stone);
@@ -144,15 +145,15 @@ export function createLibraryModel() {
   const foliage = material('Shade garden foliage', '#283f42');
   const lighterLeaves = material('Coastal sage foliage', '#3d5e54');
   const lamp = material('Warm opal light', '#ffd296', {
-    emissive: '#ffd2a2', emissiveIntensity: 2.55, roughness: 0.35,
+    emissive: '#ffcf8b', emissiveIntensity: 2.06, roughness: 0.62,
   });
   const seamLight = material('Recessed amber light strip', '#ffc88a', {
-    emissive: '#ffc580', emissiveIntensity: 1.63, roughness: 0.31,
+    emissive: '#ffac4f', emissiveIntensity: 1.72, roughness: 0.46,
   });
   const glass = new THREE.MeshPhysicalMaterial({
     color: '#c6e7fa',
     metalness: 0.08,
-    roughness: 0.14,
+    roughness: 0.27,
     transparent: true,
     opacity: 0.15,
     depthWrite: false,
@@ -160,18 +161,10 @@ export function createLibraryModel() {
     forceSinglePass: true,
   });
   glass.name = 'Clear architectural glass';
-  glass.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float edgeReflection = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.2);
-      diffuseColor.a *= mix(0.71, 1.95, edgeReflection);
-      #include <opaque_fragment>
-    `);
-  };
   const overheadGlass = glass.clone();
   overheadGlass.name = 'Clear roof and canopy glazing';
   overheadGlass.opacity = 0.075;
   overheadGlass.roughness = 0.19;
-  overheadGlass.onBeforeCompile = glass.onBeforeCompile;
 
   const platform = assembly('Pavilion foundation and oak floor');
   platform.box(concrete, [0, 0.128, 0], [width + 0.78, 0.25, depth + 0.74]);
@@ -199,7 +192,7 @@ export function createLibraryModel() {
       const sizeZ = back - front;
       const x = (left + right) / 2;
       const z = (front + back) / 2;
-      deck.box(frame, [x, y - 0.115, z], [sizeX, 0.16, sizeZ]);
+      deck.box(ceiling, [x, y - 0.115, z], [sizeX, 0.16, sizeZ]);
       const rows = Math.ceil(sizeZ / 0.30);
       const stride = sizeZ / rows;
       for (let row = 0; row < rows; row += 1) {
@@ -319,35 +312,38 @@ export function createLibraryModel() {
   }
   model.add(staircase.finish());
 
-  const bookMaterials = ['#ca825a', '#be6859', '#c49563', '#587f80', '#396b79', '#638c6e', '#98595f', '#cfb083', '#788da5']
+  const bookMaterials = ['#a84e2d', '#7c3542', '#d4a76c', '#335657', '#183f56', '#577770', '#82474b', '#d0b397', '#507186']
     .map((color, index) => material('Book cloth ' + (index + 1), color));
   function bookcase(shelves, floor, centerX, centerZ, caseWidth, rows) {
     const caseDepth = 0.62;
     const shelfHeight = 0.47;
     const toe = floor + 0.08;
-    const caseHeight = rows * shelfHeight + 0.12;
+    const caseHeight = rows * shelfHeight + 0.025;
+    shelves.box(walnut, [centerX, floor + 0.04, centerZ], [caseWidth - 0.12, 0.08, 0.54]);
     for (const side of [-1, 1]) {
       shelves.box(walnut, [centerX + side * (caseWidth - 0.075) / 2, toe + caseHeight / 2, centerZ], [0.075, caseHeight, caseDepth]);
     }
     shelves.box(wood, [centerX, toe + caseHeight / 2, centerZ - 0.305], [caseWidth, caseHeight, 0.042]);
-    shelves.box(wood, [centerX, toe + caseHeight, centerZ], [caseWidth, 0.075, caseDepth + 0.045]);
+    shelves.box(wood, [centerX, toe + caseHeight, centerZ], [caseWidth + 0.026, 0.075, caseDepth + 0.045]);
+    shelves.box(seamLight, [centerX, toe + caseHeight - 0.045, centerZ + 0.263], [caseWidth - 0.17, 0.012, 0.035]);
     for (let row = 0; row < rows; row += 1) {
       const y = toe + shelfHeight * row;
       shelves.box(walnut, [centerX, y, centerZ], [caseWidth, 0.070, caseDepth]);
       let x = centerX - caseWidth / 2 + 0.13;
       while (x < centerX + caseWidth / 2 - 0.23) {
-        const bookWidth = 0.07 + random() * 0.11;
-        const bookHeight = 0.225 + random() * 0.155;
+        const bookWidth = 0.042 + random() * 0.07;
+        const bookHeight = 0.235 + random() * 0.136;
         const bookDepth = 0.22 + random() * 0.14;
         const bookX = x + bookWidth / 2;
         const bookY = y + 0.038 + bookHeight / 2;
         const bookZ = centerZ + 0.231 - bookDepth / 2;
         const cover = bookMaterials[Math.floor(random() * bookMaterials.length)];
         shelves.box(cover, [bookX, bookY, bookZ], [bookWidth, bookHeight, bookDepth]);
-        if (random() > 0.52) {
-          shelves.box(paper, [bookX, bookY - bookHeight * 0.28, centerZ + 0.232], [bookWidth * 0.74, 0.015, 0.006]);
+        if (random() > 0.29) {
+          shelves.box(paper, [bookX, bookY - bookHeight * 0.32, centerZ + 0.232], [bookWidth * 0.74, 0.014, 0.006]);
+          shelves.box(brass, [bookX, bookY + bookHeight * 0.24, centerZ + 0.232], [bookWidth * 0.74, 0.008, 0.006]);
         }
-        x += bookWidth + (random() > 0.86 ? 0.16 : 0.021);
+        x += bookWidth + (random() > 0.92 ? 0.084 : 0.008);
       }
     }
   }
@@ -364,7 +360,7 @@ export function createLibraryModel() {
       for (const dx of [-0.43, 0.43]) {
         const chairX = x + dx;
         furniture.roundedBox(linen, [chairX, floor + 0.43, chairZ], [0.44, 0.091, 0.43]);
-        furniture.roundedBox(wood, [chairX, floor + 0.70, chairZ + side * 0.17], [0.43, 0.35, 0.067], [-side * 0.11, 0, 0]);
+        furniture.roundedBox(wood, [chairX, floor + 0.67, chairZ + side * 0.17], [0.43, 0.43, 0.067], [side * 0.11, 0, 0]);
         for (const legX of [-0.167, 0.167]) {
           for (const legZ of [-0.16, 0.16]) {
             furniture.box(walnut, [chairX + legX, floor + 0.195, chairZ + legZ], [0.042, 0.39, 0.042]);
@@ -373,10 +369,19 @@ export function createLibraryModel() {
       }
     }
     furniture.box(bookMaterials[6], [x - 0.68, tabletop + 0.057, z - 0.20], [0.32, 0.034, 0.23], [0, -0.13, 0]);
-    furniture.box(paper, [x + 0.25, tabletop + 0.061, z + 0.22], [0.39, 0.037, 0.26], [0, 0.31, 0]);
+    for (const side of [-1, 1]) {
+      const pageX = x + 0.43 + 0.085 * side;
+      furniture.box(bookMaterials[4], [pageX, tabletop + 0.056, z + 0.28], [0.177, 0.018, 0.246]);
+      furniture.box(paper, [pageX, tabletop + 0.081, z + 0.28], [0.168, 0.032, 0.233], [0, 0, -side * 0.096]);
+      for (let line = 0; line < 8; line++) {
+        furniture.box(walnut, [pageX, tabletop + 0.098, z + 0.203 + line * 0.021], [0.118, 0.001, 0.002], [0, 0, -side * 0.096]);
+      }
+    }
     furniture.box(brass, [x + 0.55, tabletop + 0.071, z - 0.21], [0.26, 0.055, 0.18]);
     furniture.cylinder(brass, [x + 0.55, tabletop + 0.26, z - 0.21], [0.048, 0.37, 0.048]);
-    furniture.cylinder(lamp, [x + 0.55, tabletop + 0.45, z - 0.21], [0.29, 0.16, 0.29]);
+    furniture.cylinder(lamp, [x + 0.55, tabletop + 0.42, z - 0.21], [0.25, 0.09, 0.25]);
+    furniture.leaves(linen, [x + 0.55, tabletop + 0.494, z - 0.21], [0.35, 0.144, 0.35]);
+    furniture.cylinder(brass, [x + 0.55, tabletop + 0.568, z - 0.21], [0.046, 0.032, 0.046]);
   }
 
   const furnishings = [
@@ -409,11 +414,13 @@ export function createLibraryModel() {
   function plant(furniture, y, x, z, size) {
     furniture.cylinder(clay, [x, y + size * 0.27, z], [size * 0.47, size * 0.54, size * 0.47]);
     furniture.cylinder(soil, [x, y + size * 0.54, z], [size * 0.43, 0.015, size * 0.43]);
-    for (let stem = 0; stem < 8; stem += 1) {
+    for (let stem = 0; stem < 14; stem += 1) {
       const angle = stem * 2.39996;
-      const reach = size * (0.10 + random() * 0.20);
-      const center = [x + Math.cos(angle) * reach, y + size * (0.66 + 0.39 * random()), z + Math.sin(angle) * reach];
-      furniture.leaves(stem % 2 ? foliage : lighterLeaves, center, [size * 0.35, size * 0.46, size * 0.35]);
+      const lean = 0.13 + random() * 1.04;
+      const length = size * (0.44 + random() * 0.56);
+      const reach = Math.sin(lean) * length * 0.43;
+      const center = [x + Math.sin(angle) * reach, y + size * 0.55 + length * 0.42 * Math.cos(lean), z + Math.cos(angle) * reach];
+      furniture.leaves(stem % 2 ? foliage : lighterLeaves, center, [size * 0.15, length, size * 0.043], [lean, angle, 0, 'YXZ']);
     }
   }
 
@@ -421,9 +428,28 @@ export function createLibraryModel() {
     const y = levels[index];
     const shelves = assembly('Oak bookshelves and books');
     const furniture = assembly('Reading tables, chairs, and open books');
+    const shadow = new THREE.MeshBasicMaterial({
+      map: createFloorShade(plan, index, width, depth), transparent: true, depthWrite: false,
+    });
+    shadow.name = 'Contact shade ' + (index + 1);
+    furniture.plane(shadow, [0, y + 0.003, 0], [width, depth, 1], [-Math.PI / 2, 0, 0]);
     for (const shelf of plan.cases) bookcase(shelves, y, ...shelf);
     for (const site of plan.tables) table(furniture, y, ...site);
     for (const site of plan.plants) plant(furniture, y, ...site);
+
+    // Recessed timber battens and a light wash above the tall bookcases.
+    if (index < 2) {
+      for (let batten = 0; batten < 35; batten++) {
+        furniture.box(walnut, [-5.46 + batten * 0.24, y + 2.525, 0], [0.075, 0.056, 7.13]);
+      }
+      furniture.box(seamLight, [-1.33, y + 2.49, -2.86], [8.18, 0.022, 0.05]);
+    }
+    for (const z of [-2.46, -1.95, -1.44]) {
+      const height = 1.92 + (z + 2.46) * 0.37;
+      const x = 3.95 + Math.sin(z * 5) * 0.33;
+      furniture.cylinder(brass, [x, y + (height + 2.66) / 2, z], [0.017, 2.66 - height, 0.017]);
+      furniture.leaves(lamp, [x, y + height, z], [0.245, 0.245, 0.245]);
+    }
 
     if (index === 0) {
       const deskY = y + 1.02;
@@ -436,6 +462,8 @@ export function createLibraryModel() {
       furniture.box(frame, [0.82, deskY + 0.085, -0.91], [0.080, 0.18, 0.075]);
       furniture.box(slateScreen, [0.82, deskY + 0.24, -0.89], [0.54, 0.32, 0.052], [-0.10, -0.16, 0]);
       furniture.box(paper, [-0.09, deskY + 0.025, -0.66], [0.34, 0.024, 0.25], [0, 0.22, 0]);
+      furniture.box(frame, [0.5, y + 0.55, -0.48], [0.98, 0.22, 0.036]);
+      furniture.plane(librarySign('借 阅 处'), [0.50, y + 0.55, -0.459], [0.88, 0.217, 1]);
     }
     if (index === 2) {
       furniture.roundedBox(rug, [0.74, y + 0.012, 1.40], [2.62, 0.022, 2.21]);
@@ -471,9 +499,9 @@ export function createLibraryModel() {
           furniture.cylinder(brass, [x + length * offset, fixtureY + 0.15, z], [0.022, 0.28, 0.022]);
         }
       }
-      const pool = new THREE.PointLight(index === 2 ? '#ffe0bd' : '#ffc286', 20.7, 6.1, 2);
+      const pool = new THREE.PointLight(index === 2 ? '#ffd7a2' : '#ffc88d', 11.5, 5.6, 2);
       pool.name = 'Amber pendant';
-      pool.position.set(x, fixtureY - 0.26, z);
+      pool.position.set(x, fixtureY - 0.34, z + (z < -1.70 ? 0.49 : 0));
       lights.add(pool);
     }
     storeys[index].add(shelves.finish(), furniture.finish(), lights);
@@ -489,7 +517,7 @@ export function createLibraryModel() {
   ];
   exterior.plane(material('Wet courtyard base', '#172b3b', { roughness: 0.30 }, textures.stone),
     [0, -0.035, 0], [64, 64, 1], [-Math.PI / 2, 0, 0]);
-  for (let row = 0; row < 6; row += 1) {
+  for (let row = 0; row < 17; row += 1) {
     for (const x of [-0.9, 0, 0.9]) {
       exterior.box(paving, [x, -0.007, 4.9 + row * 0.76], [0.87, 0.036, 0.73]);
     }
@@ -507,18 +535,20 @@ export function createLibraryModel() {
       exterior.leaves(canopyShades[shrub % canopyShades.length],
         [xPlant, 0.31, 4.43 + random() * 0.15], [0.39, 0.31 + random() * 0.25, 0.40]);
     }
-    for (const z of [5.28, 7.29]) {
+    for (const z of [5.28, 7.29, 9.3, 11.31]) {
       const postX = side * 1.82;
       exterior.roundedBox(charcoal, [postX, 0.061, z], [0.25, 0.12, 0.25]);
       exterior.roundedBox(frame, [postX, 0.37, z], [0.14, 0.65, 0.15]);
-      exterior.roundedBox(lamp, [postX, 0.693, z], [0.114, 0.094, 0.118]);
+      exterior.roundedBox(lamp, [postX, 0.693, z], [0.152, 0.094, 0.152]);
       exterior.roundedBox(frame, [postX, 0.754, z], [0.169, 0.055, 0.174]);
     }
-    for (let patch = 0; patch < 18; patch += 1) {
+    exterior.roundedBox(charcoal, [side * 9.24, 0.055, -1.68], [4.55, 0.155, 11.82]);
+    exterior.box(seamLight, [side * 6.97, 0.092, -0.42], [0.046, 0.026, 8.95]);
+    for (let patch = 0; patch < 46; patch += 1) {
       const patchX = side * (6.94 + random() * 3.84);
       const patchZ = -4.9 + random() * 8.1;
       exterior.leaves(canopyShades[patch % canopyShades.length],
-        [patchX, 0.18, patchZ], [0.59 + random() * 0.51, 0.30 + random() * 0.54, 0.51 + random() * 0.45]);
+        [patchX, 0.24, patchZ], [0.75 + random() * 0.51, 0.30 + random() * 0.54, 0.71 + random() * 0.45]);
     }
   }
   const treePlants = [
@@ -547,6 +577,6 @@ export function createLibraryModel() {
     }
   }
   model.add(exterior.finish());
-  addReaders(model, levels);
+  addReaders(model, levels, furnishings.map((plan) => plan.tables[0]));
   return model;
 }
